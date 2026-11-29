@@ -21,7 +21,7 @@ export const salesData = [
   { month: "Aug", monthName: "August", year: 2026, revenue: 52322.30, orders: 526, averageOrder: 99.47, tips: 2671.68, operatingDays: 23 },
   { month: "Sep", monthName: "September", year: 2026, revenue: 37864.30, orders: 400, averageOrder: 94.66, tips: 2128.54, operatingDays: 20, partial: false, asOf: "2026-09-28" },
   { month: "Oct", monthName: "October", year: 2026, revenue: 63899.53, orders: 702, averageOrder: 91.02, tips: 3463.20, operatingDays: 23, partial: false, asOf: "2026-10-31" },
-  { month: "Nov", monthName: "November", year: 2026, revenue: 37824.7, orders: 442, averageOrder: 85.58, tips: 2153.27, operatingDays: 19, partial: true, asOf: "2026-11-27" },
+  { month: "Nov", monthName: "November", year: 2026, revenue: 41311.5, orders: 477, averageOrder: 86.61, tips: 2336.12, operatingDays: 20, partial: true, asOf: "2026-11-28" },
 ];
 
 
