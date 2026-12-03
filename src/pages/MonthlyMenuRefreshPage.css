@@ -6,11 +6,10 @@
 .menu-refresh__header h1 { font-size: 26px; line-height: 1.25; margin-bottom: 5px; }
 .menu-refresh__header .dashboard__subtitle { font-size: 13px; margin-bottom: 0; }
 .menu-refresh .dashboard__header { margin-bottom: 0; }
-.menu-refresh__header-actions { display: flex; align-items: center; gap: 12px; }
+.menu-refresh__header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .menu-refresh select, .menu-refresh input[type="text"], .menu-refresh input[type="number"], .menu-refresh input[type="search"], .menu-refresh input[type="datetime-local"] { min-height: 42px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 14px; padding: 10px 12px; }
 .menu-refresh input:focus-visible, .menu-refresh select:focus-visible, .menu-refresh button:focus-visible, .menu-refresh a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .menu-refresh button:disabled, .menu-refresh input:disabled, .menu-refresh select:disabled { opacity: .55; cursor: not-allowed; }
-.menu-refresh__period { color: var(--text-muted); font-size: 13px; }
 .menu-refresh__months { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); border: 1px solid var(--border); border-radius: 12px; padding: 3px; background: var(--surface); }
 .menu-refresh__months button { display: flex; flex-direction: row; justify-content: center; align-items: center; min-width: 0; min-height: 44px; padding: 8px 4px; font-size: 13px; white-space: nowrap; border: 0; border-radius: 9px; font: inherit; color: var(--text-secondary); background: transparent; cursor: pointer; }
 .menu-refresh__months button:hover { background: var(--surface-hover); }
@@ -108,7 +107,6 @@ p.menu-refresh__muted { margin: 12px 0 0; }
   .menu-refresh__months button { min-height: 44px; padding: 8px 4px; }
   .menu-refresh__header { gap: 10px; }
   .menu-refresh__header h1 { font-size: 24px; }
-  .menu-refresh__period { display: none; }
   .menu-refresh__card { padding: 13px; }
   .menu-refresh__food-pool { grid-template-columns: 1fr; }
   .menu-refresh__food-option:nth-child(odd) { border-right: 0; }

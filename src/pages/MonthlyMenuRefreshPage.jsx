@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronDown, Circle, Clock3, Flame, Info, LockKeyhole, Pencil, RefreshCw, Save, Search, Utensils } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, Circle, Clock3, Flame, Info, LockKeyhole, Pencil, RefreshCw, Save, Search, Utensils } from "lucide-react";
 import { apiFetch } from "../api.js";
 import { getSpecialMenu } from "../../supabase/functions/dashboard-api/menu-calendar.js";
 import { formatBerlinDateTimeInput, getCountdownParts, parseBerlinDateTimeInput } from "../menuRefresh/dateTime.js";
@@ -8,6 +8,7 @@ import { getActiveMenuCatalog, getRowMenuOptions } from "../menuRefresh/catalogC
 import "./MonthlyMenuRefreshPage.css";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const FIRST_MENU_MONTH = "2026-11";
 const DIETS = { vegetarian: "Vegetarian", vegan: "Vegan", "non-veg": "Non-veg", "not-specified": "Type not specified" };
 const STATUS_ICONS = { done: CheckCircle2, "in-progress": Clock3, ready: Save, unsaved: Pencil, "not-started": Circle };
 const STATUS_HELP = {
@@ -59,9 +60,9 @@ function ChefGuidance({ item }) {
   </div>;
 }
 
-function RowStatus({ status }) {
+function RowStatus({ status, archived = false }) {
   const Icon = STATUS_ICONS[status.key] || Circle;
-  return <span className={`menu-refresh__row-status menu-refresh__row-status--${status.key}`} title={STATUS_HELP[status.key]}><Icon size={13} aria-hidden="true" />{status.label}</span>;
+  return <span className={`menu-refresh__row-status menu-refresh__row-status--${status.key}`} title={archived ? undefined : STATUS_HELP[status.key]}><Icon size={13} aria-hidden="true" />{status.label}</span>;
 }
 
 function MenuAvailability({ availableAt, month }) {
@@ -89,8 +90,14 @@ function MenuAvailability({ availableAt, month }) {
 }
 
 export default function MonthlyMenuRefreshPage() {
-  const [month, setMonth] = useState(currentMonth);
-  const windowStart = currentMonth();
+  const calendarMonth = currentMonth();
+  const [thisMonth, setThisMonth] = useState(calendarMonth);
+  const [month, setMonth] = useState(thisMonth);
+  const archived = month < thisMonth;
+  const windowStart = archived ? month : thisMonth;
+  const previousDate = new Date(`${month}-01T12:00:00Z`);
+  previousDate.setUTCMonth(previousDate.getUTCMonth() - 1);
+  const previousMonth = previousDate.toISOString().slice(0, 7);
   const planningMonths = useMemo(() => {
     const [year, firstMonth] = windowStart.split("-").map(Number);
     return Array.from({ length: 12 }, (_, offset) => {
@@ -123,8 +130,10 @@ export default function MonthlyMenuRefreshPage() {
   busy.current = Boolean(saving);
 
   useEffect(() => {
-    if (month < windowStart && !dirty.current && !busy.current) setMonth(windowStart);
-  }, [month, windowStart, rowDirty, configDirty, filterDirty, saving]);
+    if (thisMonth === calendarMonth || dirty.current || busy.current) return;
+    setThisMonth(calendarMonth);
+    if (month === thisMonth) setMonth(calendarMonth);
+  }, [calendarMonth, thisMonth, month, rowDirty, configDirty, filterDirty, saving]);
 
   const accept = useCallback((data, { keepConfiguration = false, keepFilters = false } = {}) => {
     setSnapshot(data);
@@ -180,13 +189,13 @@ export default function MonthlyMenuRefreshPage() {
   }, []);
 
   const changeMonth = (value) => {
-    if (value === month || value < windowStart || saving) return;
+    if (value === month || value < FIRST_MENU_MONTH || saving) return;
     if (dirty.current && !window.confirm("Leave this month and discard your unsaved changes?")) return;
     dirty.current = false; setMonth(value);
   };
 
   const save = async (kind) => {
-    if (!snapshot || specialMenu || snapshot.rotationEnabled === false || saving || error?.status === 409) return;
+    if (!snapshot || archived || specialMenu || snapshot.rotationEnabled === false || saving || error?.status === 409) return;
     setSaving(kind); setError(null); setNotice("");
     requestNumber.current += 1;
     try {
@@ -222,7 +231,7 @@ export default function MonthlyMenuRefreshPage() {
   const remaining = chefItems.filter((item) => !selectedIds.has(item.id)).length;
   const filteredCatalog = activeCatalog.filter((item) => `${item.name} ${item.category} ${item.subcategory}`.toLowerCase().includes(search.trim().toLowerCase()));
   const checked = new Set(allowed);
-  const canConfigure = !specialMenu && snapshot?.canConfigure === true;
+  const canConfigure = !archived && !specialMenu && snapshot?.canConfigure === true;
   const blocked = Boolean(saving) || error?.status === 409;
 
   const updateRow = (index, patch) => { setNotice(""); setRows((previous) => previous.map((row, i) => i === index ? { ...row, ...patch } : row)); };
@@ -240,12 +249,13 @@ export default function MonthlyMenuRefreshPage() {
     <header className="dashboard__header menu-refresh__header">
       <div><h1>Monthly Menu Refresh</h1><p className="dashboard__subtitle">Plan the monthly AYCE menu rotation.</p></div>
       <div className="menu-refresh__header-actions">
-        <span className="menu-refresh__period">Current and upcoming months</span>
+        <button type="button" className="btn btn--ghost" onClick={() => changeMonth(previousMonth)} disabled={previousMonth < FIRST_MENU_MONTH || Boolean(saving)} title={previousMonth < FIRST_MENU_MONTH ? "Start of menu history" : monthTitle(previousMonth)}><ChevronLeft size={15} aria-hidden="true" />Previous</button>
+        {archived && <button type="button" className="btn btn--ghost" onClick={() => changeMonth(thisMonth)} disabled={Boolean(saving)}>Current month</button>}
         <button className="btn btn--ghost" onClick={reloadSaved} disabled={loading || Boolean(saving)} aria-label="Reload saved menu refresh"><RefreshCw size={15} />Refresh</button>
       </div>
     </header>
 
-    <nav className="menu-refresh__months" aria-label="Current and upcoming menu refresh months">{planningMonths.map(({ value, label, year }) => {
+    <nav className="menu-refresh__months" aria-label="Menu months">{planningMonths.map(({ value, label, year }) => {
       const seasonal = getSpecialMenu(value);
       return <button type="button" key={value} aria-label={`${monthTitle(value)}${seasonal ? ` — ${seasonal.title}` : ""}`} title={seasonal?.title || monthTitle(value)} aria-pressed={value === month} className={value === month ? "is-active" : ""} onClick={() => changeMonth(value)} disabled={Boolean(saving)}>{label} {year}</button>;
     })}</nav>
@@ -255,7 +265,7 @@ export default function MonthlyMenuRefreshPage() {
     {specialMenu ? <section className="menu-refresh__card menu-refresh__special-card" aria-labelledby="menu-refresh-special-title">
       <div className="menu-refresh__special-icon"><Utensils size={26} aria-hidden="true" /></div>
       <div><span className="menu-refresh__special-kicker">Seasonal menu</span><h2 id="menu-refresh-special-title">{specialMenu.title}</h2><p className="menu-refresh__special-month">{monthTitle(month)}</p><p className="menu-refresh__special-note">Regular menu rotation is paused for this month.</p></div>
-    </section> : loading ? <section className="menu-refresh__card menu-refresh__empty" role="status">Loading menu rotation…</section> : !snapshot ? <section className="menu-refresh__card menu-refresh__empty">Unable to load this month. Use Refresh to try again.</section> : <>
+    </section> : loading || (snapshot && snapshot.month !== month) ? <section className="menu-refresh__card menu-refresh__empty" role="status">Loading menu rotation…</section> : !snapshot ? <section className="menu-refresh__card menu-refresh__empty">Unable to load this month. Use Refresh to try again.</section> : archived && !snapshot.configured ? <section className="menu-refresh__card menu-refresh__empty">No menu rotation was saved for {monthTitle(month)}.</section> : <>
       <section className="menu-refresh__rotation" aria-label="Menu Rotation">
         <div className="menu-refresh__rotation-ribbon">
           <h2>{new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`))}</h2>
@@ -290,6 +300,14 @@ export default function MonthlyMenuRefreshPage() {
         {snapshot.targetCount > 0 ? <div className="menu-refresh__table-scroll"><table className="menu-refresh__table" role="table" aria-label={`${monthTitle(month)} food changes`}><colgroup><col className="menu-refresh__column--number" /><col className="menu-refresh__column--category" /><col className="menu-refresh__column--subcategory" /><col className="menu-refresh__column--food" /><col className="menu-refresh__column--new" /><col className="menu-refresh__column--guidance" /></colgroup><thead role="rowgroup"><tr className="menu-refresh__group-head" role="row"><th colSpan="4">Current AYCE item</th><th colSpan="2">New menu item</th></tr><tr role="row"><th scope="col">#</th><th scope="col">Category</th><th scope="col">Subcategory</th><th scope="col">Food name</th><th scope="col">New food name</th><th scope="col">Chef guidance</th></tr></thead><tbody role="rowgroup">{rows.map((row, index) => {
           const item = itemById.get(row.currentItemId);
           const status = rowStatuses[index];
+          if (archived) return <tr key={index} role="row" className={status.key === "done" ? "menu-refresh__row--done" : ""}>
+            <td role="cell" data-label="Change">{index + 1}</td>
+            <td role="cell" data-label="Category">{item?.category || "—"}</td>
+            <td role="cell" data-label="Subcategory">{item?.subcategory || "—"}</td>
+            <td role="cell" data-label="Current food">{item?.name || row.currentItemId || "—"}</td>
+            <td role="cell" data-label="New food name"><div>{row.newFoodName || "—"}</div><RowStatus status={status} archived /></td>
+            <td role="cell" data-label="Chef guidance">{item ? <ChefGuidance item={item} /> : "—"}</td>
+          </tr>;
           const filter = filters[index] || { category: item?.category || "", subcategory: item?.subcategory || "" };
           const { categories, subcategories, foodOptions, retiredItem, legacyCategory, legacySubcategory } = getRowMenuOptions(chefItems, item, filter, selectedIds);
           return <tr key={index} role="row" className={`${item ? "menu-refresh__row--selected" : ""}${status.key === "done" ? " menu-refresh__row--done" : ""}`}>
@@ -300,9 +318,11 @@ export default function MonthlyMenuRefreshPage() {
             <td role="cell" data-label="New food name"><label className="sr-only" htmlFor={`menu-refresh-new-${index}`}>New food name for row {index + 1}</label><input id={`menu-refresh-new-${index}`} type="text" placeholder="Enter new food name" maxLength="160" value={row.newFoodName} onChange={(event) => updateRow(index, { newFoodName: event.target.value })} disabled={blocked || !row.currentItemId} /><RowStatus status={status} /></td>
             <td role="cell" data-label="Chef guidance"><ChefGuidance item={item} /></td>
           </tr>;
-        })}</tbody></table></div> : <div className="menu-refresh__empty"><Utensils size={28} /><strong>{snapshot.configured ? "No menu changes planned for this month." : "This month is waiting for Anastan’s configuration."}</strong><p>{canConfigure ? "Set the item count and enable the foods the chef can choose, then save the configuration." : "The chef’s rows will appear when Anastan saves the monthly target and available dishes."}</p></div>}
+        })}</tbody></table></div> : <div className="menu-refresh__empty"><Utensils size={28} /><strong>{snapshot.configured ? "No menu changes planned for this month." : "This month is waiting for Anastan’s configuration."}</strong>{!archived && <p>{canConfigure ? "Set the item count and enable the foods the chef can choose, then save the configuration." : "The chef’s rows will appear when Anastan saves the monthly target and available dishes."}</p>}</div>}
+        {archived ? <p className="menu-refresh__helper"><LockKeyhole size={15} />Past month · Read only</p> : <>
         <p className="menu-refresh__helper"><Info size={15} />Choose a category, then a subcategory, then the current food. Dietary and spice guidance fills automatically.</p>
         <footer className="menu-refresh__save-bar"><span className={rowDirty ? "" : "menu-refresh__muted"}>{rowDirty ? "Unsaved food changes" : filterDirty ? "Food selection in progress" : "All food changes saved"}</span><button type="button" className="btn menu-refresh__primary" onClick={() => save("rows")} disabled={blocked || !rowDirty || snapshot.targetCount === 0}><Save size={16} />{saving === "rows" ? "Saving…" : "Save changes"}</button></footer>
+        </>}
       </section>
       <p className="menu-refresh__source">AYCE food reference: <a href="https://karikaala.de/speisekarte/" target="_blank" rel="noreferrer">KARIKAALA website</a>. Dietary and spice guidance describes the current dish; missing ratings remain unspecified.</p>
     </>}
