@@ -142,7 +142,7 @@ const refreshedWeeklyGuestData = mergeDailyGuestRecords(
 // No employee identifiers, salary details, credentials, or session values are logged.
 const roundAudit = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 const hoursAudit = normalizedStaffHoursData.filter((period) => Number(period.year) === 2026
-  && ["sep", "oct", "nov"].includes(String(period.month).slice(0, 3).toLowerCase())).map((period) => ({
+  && ["sep", "oct", "nov", "dec"].includes(String(period.month).slice(0, 3).toLowerCase())).map((period) => ({
   year: period.year, month: period.month, asOf: period.asOf, partial: period.partial,
   totalHours: roundAudit((period.employees || []).reduce((sum, row) => sum + Number(row.workingHours || 0), 0)),
   employeeCount: period.employees?.length || 0,
